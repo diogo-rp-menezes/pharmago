@@ -1,0 +1,98 @@
+# Global ignores
+# OS specific
+.DS_Store
+Thumbs.db
+.cache/
+.vscode/
+.idea/
+*.iml
+*.swp
+*~
+*.log
+*.tmp
+temp/
+
+# Compiled output
+dist/
+build/
+coverage/
+
+# Node.js / TypeScript
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.nyc_output/
+
+# Environment variables
+.env
+.env.*.local
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.staging.local
+
+# React Native / Expo specific (for apps/mobile)
+apps/mobile/.expo/
+apps/mobile/android/
+apps/mobile/ios/build/
+apps/mobile/ios/Pods/
+apps/mobile/ios/*.xcworkspace
+apps/mobile/ios/*.xcodeproj/project.xcworkspace
+apps/mobile/ios/*.xcodeproj/xcuserdata/
+apps/mobile/ios/*.xcodeproj/*.mode1v3
+apps/mobile/ios/*.xcodeproj/*.pbxuser
+apps/mobile/ios/*.xcodeproj/*.perspectivev3
+apps/mobile/ios/*.xcscmblueprint
+apps/mobile/ios/*.xccheckout
+apps/mobile/*.apk
+apps/mobile/*.aab
+apps/mobile/*.ipa
+apps/mobile/metro-cache/
+apps/mobile/yarn-offline-mirror/
+apps/mobile/.yarn/cache/
+apps/mobile/.yarn/unplugged/
+apps/mobile/.yarn/build-state.yml
+apps/mobile/.yarn/install-state.yml
+
+# Go specific (for services/*/*.go)
+*.exe
+*.test
+*.prof
+vendor/
+bin/
+
+# Python specific (for services/*/*.py)
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.venv/
+venv/
+.pytest_cache/
+.coverage
+pip-log.txt
+.ipynb_checkpoints/
+
+# Docker
+.dockerignore
+
+# Terraform (for infrastructure/)
+.terraform/
+*.tfplan
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+override.tf
+override.tf.json
+*.override.tf
+*.override.tf.json
+
+# Secrets / Keys (if not handled by Secret Manager)
+*.key
+*.pem
+*.crt
+*.pfx

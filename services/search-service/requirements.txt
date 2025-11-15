@@ -1,0 +1,36 @@
+# Framework web para a construção da API RESTful
+fastapi~=0.104.0
+
+# Servidor ASGI para rodar a aplicação FastAPI em produção
+uvicorn[standard]~=0.23.0
+
+# Necessário para processar dados de formulário (ex: file uploads) no FastAPI
+python-multipart~=0.0.6
+
+# Cliente Python oficial para interagir com o cluster Elasticsearch
+elasticsearch~=8.10.0
+
+# Biblioteca para gerenciar e validar modelos de dados, usada intrinsecamente pelo FastAPI
+# Pode ser omitida se FastAPI já a incluir com versão compatível, mas é bom especificar
+pydantic~=2.4.2
+
+# Biblioteca para carregar variáveis de ambiente de um arquivo .env (para desenvolvimento local)
+python-dotenv~=1.0.0
+
+# Biblioteca de logging robusta e fácil de usar para logs da aplicação
+loguru~=0.7.2
+
+# Dependências para Distributed Tracing com OpenTelemetry, conforme guidelines de observabilidade
+opentelemetry-api~=1.20.0
+opentelemetry-sdk~=1.20.0
+opentelemetry-exporter-otlp~=1.20.0
+opentelemetry-instrumentation-fastapi~=0.42b0
+opentelemetry-instrumentation-elasticsearch~=0.42b0
+
+# Para lidar com erros comuns de CORS em ambientes de microsserviços
+python-jose[cryptography]~=3.3.0
+pyjwt~=2.8.0
+
+# Para validação de dados com tipagem estrita (utilizado por FastAPI e Pydantic)
+# Incluir para garantir compatibilidade e recursos de tipagem modernos
+typing-extensions~=4.8.0

@@ -1,0 +1,58 @@
+```json
+{
+  "compilerOptions": {
+    // Define o alvo da compilação para uma versão moderna do JavaScript, compatível com as versões recentes do Node.js.
+    "target": "ES2020",
+    // Especifica o sistema de módulos a ser usado na saída, CommonJS é padrão para aplicações Node.js.
+    "module": "CommonJS",
+    // Não gera arquivos .d.ts (declaration files) para o microsserviço, pois é uma aplicação e não uma biblioteca.
+    "declaration": false,
+    // Remove todos os comentários do código JavaScript compilado para otimização de tamanho.
+    "removeComments": true,
+    // Habilita o suporte experimental para metadados de decoradores, essencial para o NestJS.
+    "emitDecoratorMetadata": true,
+    // Habilita o suporte experimental para decoradores, essencial para o NestJS.
+    "experimentalDecorators": true,
+    // Permite importações padrão de módulos que não possuem um export padrão, melhorando a interoperabilidade.
+    "allowSyntheticDefaultImports": true,
+    // Gera sourcemaps para facilitar a depuração do código TypeScript no ambiente de execução JavaScript.
+    "sourceMap": true,
+    // Define o diretório de saída para os arquivos JavaScript compilados.
+    "outDir": "./dist",
+    // Define a URL base para resolução de módulos não-relativos.
+    "baseUrl": "./",
+    // Habilita a compilação incremental para agilizar as reconstruções do projeto.
+    "incremental": true,
+    // Pula a verificação de tipos para todos os arquivos de declaração (.d.ts) de bibliotecas de terceiros,
+    // o que pode acelerar a compilação.
+    "skipLibCheck": true,
+    // Habilita todas as opções rigorosas de verificação de tipo. Essencial para garantir a robustez do código,
+    // a manutenibilidade e a conformidade, alinhando-se à diretriz de "uso estrito de TypeScript".
+    "strict": true,
+    // Permite a interoperabilidade de módulos entre CommonJS e ES Modules.
+    "esModuleInterop": true,
+    // Garante que a capitalização dos nomes de arquivos seja consistente, evitando problemas em sistemas de arquivos case-insensitive.
+    "forceConsistentCasingInFileNames": true,
+    // Reporta erros para casos de "fallthrough" em instruções switch, garantindo que todos os casos sejam tratados.
+    "noFallthroughCasesInSwitch": true,
+    // Reporta erros para funções que não retornam um valor em todos os caminhos de código.
+    "noImplicitReturns": true,
+    // Reporta erros para variáveis locais não utilizadas, ajudando a manter o código limpo.
+    "noUnusedLocals": true,
+    // Reporta erros para parâmetros de função não utilizados, promovendo código conciso.
+    "noUnusedParameters": true,
+    // Permite a importação de arquivos JSON diretamente no código TypeScript.
+    "resolveJsonModule": true,
+    // Define aliases de caminho para importações absolutas, simplificando a resolução de módulos e melhorando a legibilidade.
+    "paths": {
+      "@app/*": ["src/*"]
+    }
+  },
+  // Inclui todos os arquivos TypeScript dentro do diretório 'src' para compilação.
+  "include": ["src/**/*.ts"],
+  // Exclui diretórios e arquivos que não devem ser compilados.
+  // 'node_modules' contém dependências, 'dist' é o diretório de saída,
+  // 'test' e arquivos '*spec.ts' são para testes e devem ser tratados separadamente.
+  "exclude": ["node_modules", "dist", "test", "**/*spec.ts"]
+}
+```

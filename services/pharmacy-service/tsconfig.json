@@ -1,0 +1,46 @@
+```json
+{
+  "compilerOptions": {
+    /* Base Options */
+    "target": "es2022",                                  /* Define a versão do ECMAScript alvo para a compilação. */
+    "module": "commonjs",                                /* Define o sistema de módulos para o Node.js. */
+    "lib": ["es2022"],                                   /* Bibliotecas padrão a serem incluídas nas definições de tipo. */
+    "outDir": "./dist",                                  /* Redireciona a saída da compilação para o diretório especificado. */
+    "rootDir": "./src",                                  /* Define o diretório raiz dos arquivos de código-fonte. */
+    "baseUrl": "./",                                     /* Diretório base para resolução de módulos não-absolutos. */
+    "sourceMap": true,                                   /* Gera arquivos .map correspondentes para depuração. */
+    "declaration": false,                                /* Não gera arquivos .d.ts para um microsserviço executável. */
+    "removeComments": true,                              /* Não emite comentários no código JavaScript compilado. */
+
+    /* Strict Type-Checking Options (Essencial para projetos de nível empresarial e alta conformidade) */
+    "strict": true,                                      /* Habilita todas as opções de verificação de tipo estritas. */
+    "noImplicitAny": true,                               /* Gera erro para declarações com tipo 'any' implícito. */
+    "strictNullChecks": true,                            /* Habilita verificação estrita de nulos. */
+    "strictFunctionTypes": true,                         /* Habilita verificação estrita de tipos de função. */
+    "strictBindCallApply": true,                         /* Habilita verificação estrita para 'bind', 'call' e 'apply'. */
+    "strictPropertyInitialization": true,                /* Garante que propriedades de classe não-indefinidas sejam inicializadas no construtor. */
+    "noImplicitThis": true,                              /* Gera erro em expressões 'this' com tipo 'any' implícito. */
+    "alwaysStrict": true,                                /* Analisa em modo estrito e emite "use strict" em cada arquivo fonte. */
+
+    /* Module Resolution Options */
+    "moduleResolution": "node",                          /* Define a estratégia de resolução de módulos como 'node'. */
+    "esModuleInterop": true,                             /* Permite interoperabilidade entre módulos CommonJS e ES Modules. */
+    "allowSyntheticDefaultImports": true,                /* Permite importações padrão de módulos sem exportação padrão. */
+    "forceConsistentCasingInFileNames": true,            /* Impede referências a arquivos com maiúsculas/minúsculas inconsistentes. */
+    "resolveJsonModule": true,                           /* Permite importar arquivos .json. */
+
+    /* NestJS specific options (Necessário para o uso de decorators no NestJS) */
+    "experimentalDecorators": true,                      /* Habilita suporte experimental para decorators ES7. */
+    "emitDecoratorMetadata": true,                       /* Habilita suporte experimental para emitir metadados de tipo para decorators. */
+
+    /* Linting / Code Quality Options */
+    "noFallthroughCasesInSwitch": true,                  /* Reporta erros para casos sem 'break' em declarações 'switch'. */
+    "noImplicitReturns": true,                           /* Reporta erro quando nem todos os caminhos de código em uma função retornam um valor. */
+
+    /* Miscellaneous */
+    "skipLibCheck": true                                 /* Pula a verificação de tipo de arquivos de declaração de bibliotecas para acelerar a compilação. */
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"],           /* Especifica quais arquivos incluir na compilação. */
+  "exclude": ["node_modules", "dist", "**/*spec.ts"]     /* Especifica quais arquivos ou diretórios excluir da compilação. */
+}
+```

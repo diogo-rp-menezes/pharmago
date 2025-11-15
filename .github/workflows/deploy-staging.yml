@@ -1,0 +1,131 @@
+name: Deploy to Staging
+
+# Triggers o workflow em pushes para a branch 'develop'
+# e permite acionamento manual através da UI do GitHub Actions.
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+# Define variáveis de ambiente disponíveis para todos os jobs neste workflow.
+# Estas variáveis devem ser configuradas como variáveis ou segredos do repositório GitHub
+# para segurança de nível de produção.
+env:
+  GKE_CLUSTER: pharma-go-staging-cluster # Nome do cluster GKE para o ambiente de staging
+  GKE_ZONE: us-central1-c # Zona onde o cluster GKE está localizado (ou GKE_REGION se for cluster regional)
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }} # ID do Projeto Google Cloud para PharmaGo
+  GCP_ARTIFACT_REGISTRY_HOSTNAME: us-central1-docker.pkg.dev # Hostname para o Artifact Registry em us-central1
+  GCP_ARTIFACT_REGISTRY_REPO: pharma-go-artifact-registry # Nome do repositório do Artifact Registry
+
+jobs:
+  build-and-deploy-microservices:
+    name: Build, Push e Deploy de Microsserviços para Staging
+    runs-on: ubuntu-latest # Especifica o ambiente do runner
+
+    # Usa o ambiente 'staging' do GitHub, que pode ter
+    # segredos, variáveis e regras de deploy específicas (ex: aprovação manual).
+    environment: staging
+
+    # Permissões necessárias para este workflow:
+    # 'contents: read' para fazer checkout do código.
+    # 'id-token: write' para Workload Identity Federation com o GCP.
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4 # Action para fazer checkout do código do repositório
+
+      - name: Autenticar no Google Cloud
+        id: auth # Atribui um ID a esta etapa para referência de saída
+        uses: google-github-actions/auth@v2 # Action para autenticar GitHub Actions com o GCP
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          # URL do Workload Identity Provider, configurado no GCP e linkado ao GitHub.
+          # GCP_PROJECT_NUMBER e GCP_SA_EMAIL_STAGING devem ser Segredos do Ambiente GitHub.
+          workload_identity_provider: projects/${{ secrets.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
+          service_account: ${{ secrets.GCP_SA_EMAIL_STAGING }} # Email da conta de serviço para deployments de staging
+
+      - name: Configurar Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2 # Action para configurar o Google Cloud SDK
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+
+      - name: Configurar Docker para usar o Google Artifact Registry
+        run: gcloud auth configure-docker "${{ env.GCP_ARTIFACT_REGISTRY_HOSTNAME }}"
+        # Autentica o CLI do Docker para enviar e puxar imagens do Google Artifact Registry.
+
+      - name: Obter credenciais do GKE
+        run: |
+          # Obtém credenciais para o cluster GKE especificado, permitindo que o kubectl interaja com ele.
+          gcloud container clusters get-credentials "${{ env.GKE_CLUSTER }}" --zone "${{ env.GKE_ZONE }}" --project "${{ env.GCP_PROJECT_ID }}"
+
+      - name: Definir SHA do Git como tag da imagem
+        id: set_image_tag
+        run: echo "IMAGE_TAG=$(git rev-parse --short HEAD)" >> $GITHUB_ENV
+        # Usa um SHA curto do Git como uma tag única para as imagens Docker, crucial para rastreabilidade.
+
+      - name: Construir, Enviar e Fazer Deploy dos Microsserviços
+        run: |
+          set -euo pipefail # Sai imediatamente se um comando falhar.
+
+          # Itera sobre cada diretório de serviço na pasta 'services/'.
+          # Conforme as diretrizes, cada microsserviço tem sua própria pasta (ex: services/users-service).
+          for SERVICE_DIR in services/*/; do
+            SERVICE_NAME=$(basename "$SERVICE_DIR")
+
+            # Verifica se existe um Dockerfile para o serviço. Apenas constrói/faz deploy se existir.
+            if [ -f "$SERVICE_DIR/Dockerfile" ]; then
+              echo "Processando microsserviço: $SERVICE_NAME"
+
+              # Define o nome completo da imagem para o Artifact Registry.
+              # Exemplo: us-central1-docker.pkg.dev/pharma-go-proj/pharma-go-artifact-registry/users-service
+              IMAGE="${{ env.GCP_ARTIFACT_REGISTRY_HOSTNAME }}/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REGISTRY_REPO }}/${SERVICE_NAME}"
+
+              # Constrói a imagem Docker. Taggeia-a com o SHA do Git e 'latest'.
+              # A tag 'latest' é conveniente para staging, enquanto o SHA oferece imutabilidade.
+              echo "Construindo imagem Docker para $SERVICE_NAME..."
+              docker build -t "$IMAGE:${{ env.IMAGE_TAG }}" -t "$IMAGE:latest" "$SERVICE_DIR"
+
+              # Envia ambas as imagens taggeadas para o Google Artifact Registry.
+              echo "Enviando imagem Docker '$IMAGE:${{ env.IMAGE_TAG }}' e '$IMAGE:latest'..."
+              docker push "$IMAGE:${{ env.IMAGE_TAG }}"
+              docker push "$IMAGE:latest"
+
+              # --- Deployment no GKE ---
+              # Caminho para o manifesto Kubernetes para este serviço específico no ambiente de staging.
+              # Conforme as diretrizes, os manifestos K8s estão em 'infrastructure/gke/manifests/staging/'.
+              K8S_MANIFEST="infrastructure/gke/manifests/staging/${SERVICE_NAME}.yaml"
+
+              if [ -f "$K8S_MANIFEST" ]; then
+                echo "Fazendo deploy de $SERVICE_NAME no GKE usando o manifesto: $K8S_MANIFEST"
+
+                # Cria um arquivo de manifesto temporário para substituir a tag da imagem dinamicamente.
+                # Isso permite usar o SHA exato do Git para a imagem implantada, melhorando a rastreabilidade.
+                TEMP_MANIFEST=$(mktemp)
+                cp "$K8S_MANIFEST" "$TEMP_MANIFEST"
+
+                # Substitui um placeholder '__IMAGE_TAG__' no manifesto pela tag SHA do Git real.
+                # O manifesto K8s deve conter algo como `image: <caminho-do-registry>/<nome-do-serviço>:__IMAGE_TAG__`
+                sed -i "s|__IMAGE_TAG__|${{ env.IMAGE_TAG }}|g" "$TEMP_MANIFEST"
+
+                # Aplica o manifesto Kubernetes atualizado ao cluster GKE.
+                # 'kubectl apply -f' é idempotente, significando que cria/atualiza recursos conforme necessário.
+                kubectl apply -f "$TEMP_MANIFEST"
+
+                echo "Deployment para $SERVICE_NAME iniciado. Limpando manifesto temporário."
+                rm "$TEMP_MANIFEST" # Limpa o arquivo temporário
+
+              else
+                echo "AVISO: Manifesto Kubernetes não encontrado para $SERVICE_NAME em $K8S_MANIFEST. Ignorando o deploy no GKE para este serviço."
+                echo "Certifique-se de que todos os microsserviços tenham arquivos YAML correspondentes para deploy."
+              fi
+            else
+              echo "Ignorando $SERVICE_NAME: Nenhum Dockerfile encontrado em $SERVICE_DIR"
+            fi
+            echo "--------------------------------------------------------"
+          done
+
+          echo "Todos os microsserviços processados para deployment em staging."

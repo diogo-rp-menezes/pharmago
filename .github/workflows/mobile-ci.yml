@@ -1,0 +1,77 @@
+name: Mobile CI - React Native
+
+on:
+  push:
+    branches:
+      - develop
+      - 'feature/**'
+      - 'bugfix/**'
+    paths:
+      - 'apps/mobile/**' # Apenas dispara se houver mudanças no diretório da aplicação mobile
+      - '.github/workflows/mobile-ci.yml' # Dispara também se o próprio workflow mudar
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - 'apps/mobile/**' # Apenas dispara se houver mudanças no diretório da aplicação mobile
+      - '.github/workflows/mobile-ci.yml' # Dispara também se o próprio workflow mudar
+
+jobs:
+  build_and_test:
+    name: Build & Test Mobile App
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: apps/mobile # Todos os comandos serão executados a partir deste diretório
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x' # Utilizando uma versão LTS recente do Node.js
+          cache: 'npm' # Habilita cache automático para npm
+
+      - name: Install Dependencies
+        run: npm ci # Usa package-lock.json para instalações consistentes e rápidas em CI
+
+      - name: Run ESLint
+        run: npm run lint # Executa o script 'lint' definido em package.json
+
+      - name: Run TypeScript Check
+        run: npm run typecheck # Executa o script 'typecheck' definido em package.json (e.g., 'tsc --noEmit')
+
+      - name: Run Unit Tests with Coverage
+        run: npm test -- --coverage --ci # --ci: executa Jest em modo CI, --coverage: gera relatório de cobertura
+
+      # --- Etapas Futuras/Avançadas (comentadas para MVP, mas relevantes para as diretrizes) ---
+      # Para um pipeline de CI/CD completo, considerar:
+      #
+      # - name: Build Android App (requer setup específico e runners, ex: Docker com Android SDK)
+      #   run: |
+      #     # Exemplo: npx expo prebuild --platform android
+      #     # cd android && ./gradlew assembleRelease
+      #   if: always() # Executa mesmo se passos anteriores falharem para fornecer status de build
+      #
+      # - name: Build iOS App (requer runners macOS e Xcode/Cocoapods)
+      #   run: |
+      #     # Exemplo: npx expo prebuild --platform ios
+      #     # cd ios && pod install && xcodebuild -workspace PharmaGo.xcworkspace -scheme PharmaGo -configuration Release
+      #   if: always() # Executa mesmo se passos anteriores falharem
+      #
+      # - name: Upload Test Coverage Reports (ex: para Codecov, SonarCloud)
+      #   uses: codecov/codecov-action@v4
+      #   with:
+      #     token: ${{ secrets.CODECOV_TOKEN }} # Token de acesso configurado como secret no GitHub
+      #     directory: apps/mobile/coverage/lcov-report/ # Ou o diretório onde o relatório LCOV é gerado
+      #   if: always() # Garante o upload do relatório mesmo com falhas nos testes
+      #
+      # - name: Static Application Security Testing (SAST) - (ex: Snyk, SonarQube, Google Cloud Security Command Center)
+      #   run: |
+      #     # Integração com ferramentas SAST para escanear vulnerabilidades no código-fonte,
+      #     # alinhando com as diretrizes de "Segurança por Design" e "Vulnerability Scanning".
+      #     # Exemplo para Snyk: snyk test --json > snyk_report.json
+      #   if: always() # Executa mesmo se passos anteriores falharem para fornecer feedback de segurança

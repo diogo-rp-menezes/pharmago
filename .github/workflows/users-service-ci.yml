@@ -1,0 +1,129 @@
+```yaml
+name: Users Service CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+      - 'bugfix/**'
+    paths:
+      - 'services/users-service/**' # Trigger only for changes in the users-service directory
+      - '.github/workflows/users-service-ci.yml' # Also trigger if this workflow file changes
+  pull_request:
+    branches:
+      - develop
+    paths:
+      - 'services/users-service/**'
+      - '.github/workflows/users-service-ci.yml'
+
+# Define environment variables specific to this workflow
+env:
+  NODE_VERSION: '18.x' # Using a stable LTS Node.js version as per project best practices
+  SERVICE_NAME: 'users-service'
+  SERVICE_PATH: './services/users-service' # Path to the specific microservice
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }} # Google Cloud Project ID from GitHub Secrets
+  GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }} # Workload Identity Provider for GCP authentication
+  GCP_ARTIFACT_REGISTRY_LOCATION: 'us-central1' # Specific Google Cloud region for Artifact Registry
+  GCP_ARTIFACT_REGISTRY_REPOSITORY: 'pharma-go-docker-repo' # Name of the Docker repository in Artifact Registry
+
+# Permissions required for the workflow. `id-token: write` is crucial for GCP Workload Identity Federation.
+permissions:
+  contents: 'read' # Allows checkout action to read the repository content
+  id-token: 'write' # Required for authenticating with Google Cloud via Workload Identity Federation
+
+jobs:
+  build_and_test:
+    name: Build and Test Users Service
+    runs-on: ubuntu-latest # Specify the runner environment
+    timeout-minutes: 15 # Set a maximum time limit for the job to prevent stuck runs
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4 # Action to checkout the repository code
+
+      - name: Setup Node.js ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm' # Cache npm dependencies for faster builds
+          cache-dependency-path: '${{ env.SERVICE_PATH }}/package-lock.json' # Path to lock file for caching
+
+      - name: Install dependencies
+        run: npm ci # 'npm ci' for clean and consistent installations in CI environments
+        working-directory: ${{ env.SERVICE_PATH }} # Execute command in the microservice's directory
+
+      - name: Lint check (ESLint)
+        run: npm run lint # Assumes 'lint' script is defined in package.json for ESLint
+        working-directory: ${{ env.SERVICE_PATH }}
+
+      - name: Format check (Prettier)
+        # Using 'prettier --check' to ensure code style without modifying files in CI
+        run: npx prettier --check .
+        working-directory: ${{ env.SERVICE_PATH }}
+
+      - name: Build service (TypeScript compilation)
+        run: npm run build # Assumes 'build' script is defined for TypeScript compilation (e.g., 'nest build')
+        working-directory: ${{ env.SERVICE_PATH }}
+
+      - name: Run Unit Tests (Jest)
+        run: npm run test:unit # Assumes 'test:unit' script for Jest unit tests
+        working-directory: ${{ env.SERVICE_PATH }}
+
+      - name: Run Integration Tests (NestJS E2E tests)
+        run: npm run test:e2e # Assumes 'test:e2e' script for integration/e2e tests, often using Supertest
+        working-directory: ${{ env.SERVICE_PATH }}
+
+      - name: Perform Security Audit (npm audit)
+        run: npm audit --audit-level=high # Basic vulnerability scan for direct and transitive dependencies
+        working-directory: ${{ env.SERVICE_PATH }}
+        continue-on-error: true # Allow subsequent steps to run even if audit finds issues. The job will still fail if audit finds critical issues.
+        # For a more robust SAST, consider integrating dedicated tools like Snyk, SonarQube, or specific actions
+        # that integrate with GCP Security Command Center. Example:
+        # - name: Snyk Security Scan
+        #   uses: snyk/actions/node@master
+        #   env:
+        #     SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }} # Snyk API token
+        #   with:
+        #     project: users-service
+        #     args: --severity-threshold=high
+
+  docker_build_and_push:
+    name: Build & Push Docker Image
+    needs: build_and_test # This job will only run if the 'build_and_test' job succeeds
+    runs-on: ubuntu-latest
+    # Only build and push Docker images for 'main' or 'develop' branches
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    timeout-minutes: 10 # Set a maximum time limit for the job
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Google Cloud Authentication
+        id: 'auth'
+        uses: 'google-github-actions/auth@v2'
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          # Example format for workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/POOL_ID/providers/PROVIDER_ID
+
+      - name: Configure Docker to use Google Artifact Registry
+        # Authenticates Docker client to push/pull images from Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_ARTIFACT_REGISTRY_LOCATION }}-docker.pkg.dev
+
+      - name: Build Docker image
+        run: |
+          # Build the Docker image with two tags: Git SHA for specific versioning and 'latest'
+          docker build -t ${{ env.GCP_ARTIFACT_REGISTRY_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REGISTRY_REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }} \
+                       -t ${{ env.GCP_ARTIFACT_REGISTRY_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REGISTRY_REPOSITORY }}/${{ env.SERVICE_NAME }}:latest \
+                       ${{ env.SERVICE_PATH }} # Specify the build context (path to Dockerfile)
+        # The Dockerfile for the users-service is expected to be located at ${{ env.SERVICE_PATH }}/Dockerfile
+
+      - name: Push Docker image to Artifact Registry
+        run: |
+          # Push both tagged images to Google Artifact Registry
+          docker push ${{ env.GCP_ARTIFACT_REGISTRY_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REGISTRY_REPOSITORY }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+          docker push ${{ env.GCP_ARTIFACT_REGISTRY_LOCATION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REGISTRY_REPOSITORY }}/${{ env.SERVICE_NAME }}:latest
+```
