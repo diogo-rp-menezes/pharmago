@@ -1,4 +1,4 @@
-```json
+
 {
   "extends": "@tsconfig/react-native/tsconfig.json",
   "compilerOptions": {
@@ -62,4 +62,3 @@
     ".expo/**/*"
   ]
 }
-```

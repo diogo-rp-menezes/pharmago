@@ -1,4 +1,4 @@
-```json
+
 {
   "name": "@pharma-go/users-service",
   "version": "0.1.0",
@@ -116,4 +116,3 @@
     "url": "https://github.com/PharmaGo/pharma-go/issues"
   }
 }
-```

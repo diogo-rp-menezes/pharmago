@@ -1,0 +1,150 @@
+version: '3.8'
+
+networks:
+  pharmago-net:
+    driver: bridge
+
+services:
+  #-------------------------------------------------
+  # Backend Services
+  #-------------------------------------------------
+  users-service:
+    build:
+      context: ./services/users-service
+    ports:
+      - "3001:3000"
+    networks:
+      - pharmago-net
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/pharmago_users
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+
+  catalog-service:
+    build:
+      context: ./services/catalog-service
+    ports:
+      - "3002:3000"
+    networks:
+      - pharmago-net
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/pharmago_catalog
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - postgres
+      - redis
+
+  orders-service:
+    build:
+      context: ./services/orders-service
+    ports:
+      - "8081:8080"
+    networks:
+      - pharmago-net
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/pharmago_orders
+      - PUB_SUB_EMULATOR_HOST=pubsub:8085
+    depends_on:
+      - postgres
+      - pubsub
+
+  payments-service:
+    build:
+      context: ./services/payments-service
+    ports:
+      - "8082:8080"
+    networks:
+      - pharmago-net
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/pharmago_payments
+      - PUB_SUB_EMULATOR_HOST=pubsub:8085
+    depends_on:
+      - postgres
+      - pubsub
+
+  pharmacy-service:
+    build:
+      context: ./services/pharmacy-service
+    ports:
+      - "3003:3000"
+    networks:
+      - pharmago-net
+    environment:
+      - DATABASE_URL=postgresql://user:password@postgres:5432/pharmago_pharmacies
+    depends_on:
+      - postgres
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+    ports:
+      - "3004:3000"
+    networks:
+      - pharmago-net
+    environment:
+      - PUB_SUB_EMULATOR_HOST=pubsub:8085
+    depends_on:
+      - pubsub
+
+  search-service:
+    build:
+      context: ./services/search-service
+    ports:
+      - "8000:8000"
+    networks:
+      - pharmago-net
+    environment:
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+
+  #-------------------------------------------------
+  # Infrastructure Services
+  #-------------------------------------------------
+  postgres:
+    image: postgres:14-alpine
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=user
+      - POSTGRES_PASSWORD=password
+      - POSTGRES_DB=pharmago_db # Default DB, services should use their own
+    networks:
+      - pharmago-net
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - pharmago-net
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.5.3
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - pharmago-net
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/cloud-sdk:latest
+    command: gcloud beta emulators pubsub start --project=local-project --host-port=0.0.0.0:8085
+    ports:
+      - "8085:8085"
+    networks:
+      - pharmago-net
+
+volumes:
+  postgres_data:
+  es_data:

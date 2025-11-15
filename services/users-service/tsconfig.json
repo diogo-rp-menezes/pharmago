@@ -1,4 +1,4 @@
-```json
+
 {
   "compilerOptions": {
     "module": "CommonJS",
@@ -32,4 +32,3 @@
     "dist"
   ]
 }
-```
